@@ -1,7 +1,9 @@
 import os
+from sys import exception
 
 from dotenv import load_dotenv
 from openai import OpenAI
+from openai.types.chat import ChatCompletionMessageParam
 
 load_dotenv()
 
@@ -14,18 +16,42 @@ client = OpenAI(
     base_url = os.environ.get('MODEL_BASE_URL')
 )
 
-response = client.chat.completions.create(
-    model=model_id,
-    messages=[
-        {"role": "system", "content": "you are a helpful assistant"},
-        {"role": "user", "content": "hello, introduce yourself"}
-    ],
-    stream=True,
-    reasoning_effort="low",
-    extra_body={"thinking": {"type": "enabled"}},
-)
+def agent_loop(messages: list["ChatCompletionMessageParam"], model: str):
+    while True:
+        
+        response = client.chat.completions.create(
+            model=model,
+            messages=messages,
+            stream=False,
+            reasoning_effort="low",
+            extra_body={"thinking": {"type": "enabled"}},
+            max_tokens=8000
+        )
 
-for chunk in response:
-    if chunk.choices:
-        print(chunk.choices[0].delta.content or '', end='', flush=True)
-print()
+        messages.append({"role":"assistant", "content":response.choices[0].message.content})
+
+        return response.choices[0].message.content
+
+if __name__ == "__main__":
+    print("S00 start")
+    print("Enter a question, press enter to send, enter q to quit")
+
+    history: list["ChatCompletionMessageParam"] = []
+    while True:
+        try:
+            query = input("\001\033[36m\002s01 >> \001\033[0m\002")
+        except (EOFError, KeyboardInterrupt):
+            break
+
+        if not query.strip():
+            continue
+        if query.strip().lower() in ("q", "quit"):
+            break
+
+        history.append({"role":"user", "content":query.strip()})
+        response_content = agent_loop(history, model_id)
+
+        print(response_content)
+        print()
+        
+            
