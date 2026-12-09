@@ -1,4 +1,5 @@
 import os
+from random import choices
 from sys import exception
 
 from dotenv import load_dotenv
@@ -22,15 +23,26 @@ def agent_loop(messages: list["ChatCompletionMessageParam"], model: str):
         response = client.chat.completions.create(
             model=model,
             messages=messages,
-            stream=False,
+            stream=True,
             reasoning_effort="low",
             extra_body={"thinking": {"type": "enabled"}},
             max_tokens=8000
         )
 
-        messages.append({"role":"assistant", "content":response.choices[0].message.content})
+        parts: list[str] = []
 
-        return response.choices[0].message.content
+        for chunk in response:
+            if chunk.choices[0]:
+                text = chunk.choices[0].delta.content
+                if text is not None:
+                    parts.append(text)
+                    print(text or "", end="", flush=True)
+
+        full_content = "".join(parts)
+        messages.append({"role":"assistant", "content":full_content})
+
+        return
+
 
 if __name__ == "__main__":
     print("S00 start")
@@ -49,9 +61,8 @@ if __name__ == "__main__":
             break
 
         history.append({"role":"user", "content":query.strip()})
-        response_content = agent_loop(history, model_id)
-
-        print(response_content)
+        agent_loop(history, model_id)
+        
         print()
         
             
